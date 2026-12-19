@@ -1,0 +1,53 @@
+
+Linux is an open-source operating system.
+The kernel manages memory, processes and hardware.
+A process executes instructions using system resources.
+The filesystem stores files and directories.
+Network protocols define communication between systems.
+TCP establishes reliable connections between hosts.
+UDP sends datagrams without establishing connections.
+HTTP requests contain headers and an optional body.
+Authentication verifies the identity of a user.
+Authorization determines access to system resources.
+A vulnerability is a weakness in a system.
+Input validation prevents unexpected application behavior.
+Encryption protects the confidentiality of information.
+Hash functions generate fixed-length representations.
+El sistema operativo administra los recursos del equipo.
+La memoria almacena información durante la ejecución.
+Una vulnerabilidad puede comprometer la seguridad.
+El análisis de código permite identificar errores.
+La autenticación verifica la identidad del usuario.
+La inteligencia artificial aprende representaciones.
+Una red neuronal contiene parámetros entrenables.
+Los gradientes permiten actualizar los parámetros.
+def main():
+    print("Hello world")
+def calculate(a, b):
+    return a + b
+import os
+import sys
+import torch
+from torch import nn
+class NeuralNetwork(nn.Module):
+    def forward(self, x):
+        return x
+for i in range(10):
+    print(i)
+if __name__ == "__main__":
+    main()
+GET /index.html HTTP/1.1
+Host: localhost
+Content-Type: application/json
+{"status": "ok", "code": 200}
+SELECT id, username FROM users;
+CREATE TABLE users (id INTEGER PRIMARY KEY);
+ls -la
+pwd
+whoami
+chmod 644 file.txt
+ip addr
+cat /etc/hosts
+127.0.0.1 localhost
+192.168.1.1 gateway
+255.255.255.0
