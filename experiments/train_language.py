@@ -1,4 +1,5 @@
 
+import argparse
 from pathlib import Path
 from dataclasses import asdict
 import hashlib
@@ -9,7 +10,9 @@ from torch import nn
 from core.language.config import LanguageConfig
 from core.language.tokenizer import ODAITokenizer
 from core.language.model import ODAILanguageModel
-from core.language.dataset import LanguageDataset
+from core.language.dataset import DocumentLanguageDataset, LanguageDataset
+from engine.data.corpus import Corpus
+from experiments.train_tokenizer import load_corpus_tokenizer
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,34 +32,82 @@ SEQUENCE_LENGTH = 64
 LEARNING_RATE = 0.0003
 
 
+@torch.no_grad()
 def evaluate(model, dataset, device):
+    """Calcula la entropía cruzada media por token de validación."""
 
     was_training = model.training
+    total_loss = 0.0
+    total_tokens = 0
 
     model.eval()
 
-    losses = []
-
-    with torch.no_grad():
-
-        for _ in range(10):
-
-            x, y = dataset.get_batch(
-                BATCH_SIZE, device
-            )
+    try:
+        for x, y in dataset.iter_eval_batches(BATCH_SIZE, device):
 
             logits = model(x)
 
             loss = nn.functional.cross_entropy(
                 logits.reshape(-1, logits.size(-1)),
-                y.reshape(-1)
+                y.reshape(-1),
+                reduction="sum"
             )
 
-            losses.append(loss.item())
+            total_loss += loss.item()
+            total_tokens += (y != -100).sum().item()
 
-    model.train(was_training)
+        return total_loss / total_tokens
 
-    return sum(losses) / len(losses)
+    finally:
+        model.train(was_training)
+
+
+def load_corpus_data(path: Path):
+    corpus = Corpus(path)
+    tokenizer, metadata = load_corpus_tokenizer(corpus)
+
+    def dataset(split):
+        return DocumentLanguageDataset(
+            (tokenizer.encode(text) for text in corpus.iter_texts(split)),
+            pad_id=metadata["special_ids"]["<pad>"],
+            sequence_length=SEQUENCE_LENGTH
+        )
+
+    train = dataset("train")
+    if (train.document_count != metadata["train_documents"]
+            or train.token_count != metadata["train_tokens"]):
+        raise ValueError("El corpus de entrenamiento no coincide con el tokenizador")
+    return tokenizer, train, dataset("validation")
+
+
+@torch.no_grad()
+def check_corpus(path: Path):
+    """Comprueba un lote por partición sin optimizador ni escritura de pesos."""
+    torch.manual_seed(42)
+    device = "cpu"
+    tokenizer, train, validation = load_corpus_data(path)
+    config = LanguageConfig(vocab_size=tokenizer.get_vocab_size())
+    model = ODAILanguageModel(config).to(device)
+    model.eval()
+    print(f"Dispositivo: {device} | Vocabulario: {config.vocab_size}")
+    print(model.get_info())
+
+    for split, dataset in (("train", train), ("validation", validation)):
+        if split == "train":
+            x, y = dataset.get_batch(BATCH_SIZE, device)
+        else:
+            x, y = next(dataset.iter_eval_batches(BATCH_SIZE, device))
+        logits = model(x)
+        if logits.shape != (*y.shape, config.vocab_size):
+            raise ValueError(f"Dimensiones de salida incorrectas en {split}")
+        loss = nn.functional.cross_entropy(
+            logits.reshape(-1, config.vocab_size), y.reshape(-1)
+        )
+        if not torch.isfinite(loss):
+            raise FloatingPointError(f"Pérdida no finita en {split}")
+        print(f"{split}: {dataset.document_count} documentos, {dataset.token_count} tokens, "
+              f"{dataset.target_count} objetivos")
+        print(f"Lote: {tuple(x.shape)} -> {tuple(logits.shape)} | Pérdida: {loss.item():.4f}")
 
 
 def run():
@@ -208,4 +259,13 @@ def run():
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--corpus", type=Path)
+    parser.add_argument("--check-only", action="store_true")
+    args = parser.parse_args()
+    if args.check_only != (args.corpus is not None):
+        parser.error("Usa --corpus y --check-only juntos para comprobar un corpus")
+    if args.check_only:
+        check_corpus(args.corpus)
+    else:
+        run()

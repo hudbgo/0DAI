@@ -43,6 +43,29 @@ class LanguageModelTest(unittest.TestCase):
             (2, 16, 476)
         )
 
+    def test_forward_features(self):
+
+        x = torch.randint(
+            0, self.config.vocab_size, (2, 16),
+            device=self.device
+        )
+
+        with torch.no_grad():
+
+            # Recorrido original de forward antes de separar la proyección.
+            expected = self.model.embeddings(x)
+            for block in self.model.blocks:
+                expected = block(expected)
+            expected = self.model.norm(expected)
+            expected_logits = self.model.lm_head(expected)
+
+            features = self.model.forward_features(x)
+            logits = self.model(x)
+
+        self.assertEqual(features.shape, (2, 16, self.config.d_model))
+        torch.testing.assert_close(features, expected, rtol=0, atol=0)
+        torch.testing.assert_close(logits, expected_logits, rtol=0, atol=0)
+
     def test_causal_attention(self):
 
         a = torch.tensor(

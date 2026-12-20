@@ -1,4 +1,5 @@
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from tokenizers import Tokenizer
@@ -31,16 +32,22 @@ class ODAITokenizer:
 
         self.tokenizer.decoder = ByteLevelDecoder()
 
-    def train(self, files: list[str]) -> None:
+    def _trainer(self) -> BpeTrainer:
 
-        trainer = BpeTrainer(
+        return BpeTrainer(
             vocab_size=self.vocab_size,
             min_frequency=2,
             special_tokens=self.SPECIAL_TOKENS,
             initial_alphabet=ByteLevel.alphabet()
         )
 
-        self.tokenizer.train(files, trainer)
+    def train(self, files: list[str]) -> None:
+
+        self.tokenizer.train(files, self._trainer())
+
+    def train_from_iterator(self, texts: Iterable[str]) -> None:
+
+        self.tokenizer.train_from_iterator(texts, trainer=self._trainer())
 
     def encode(self, text: str) -> list[int]:
 

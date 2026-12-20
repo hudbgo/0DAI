@@ -62,7 +62,8 @@ class ODAILanguageModel(BaseNetwork):
                 std=0.02
             )
 
-    def forward(self, token_ids: torch.Tensor):
+    def forward_features(self, token_ids: torch.Tensor) -> torch.Tensor:
+        """Devuelve los vectores contextuales [lote, secuencia, d_model]."""
 
         x = self.embeddings(token_ids)
 
@@ -70,7 +71,11 @@ class ODAILanguageModel(BaseNetwork):
 
             x = block(x)
 
-        x = self.norm(x)
+        return self.norm(x)
+
+    def forward(self, token_ids: torch.Tensor):
+
+        x = self.forward_features(token_ids)
 
         logits = self.lm_head(x)
 
