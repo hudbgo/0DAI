@@ -4,6 +4,8 @@ from pathlib import Path
 import torch
 from torch import nn
 
+from engine.safe_save import safe_save
+
 
 class BaseNetwork(nn.Module, ABC):
 
@@ -24,7 +26,8 @@ class BaseNetwork(nn.Module, ABC):
         )
 
     def save_weights(self, path: str | Path) -> None:
-        torch.save(self.state_dict(), path)
+        with safe_save(path) as staged:
+            torch.save(self.state_dict(), staged)
 
     def load_weights(self, path: str | Path) -> None:
         weights = torch.load(

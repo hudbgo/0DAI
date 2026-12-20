@@ -122,6 +122,16 @@ class DocumentLanguageDataset:
         indices = torch.randint(len(self.windows), (batch_size,))
         return self._batch([self.windows[i] for i in indices.tolist()], device)
 
+    def iter_train_batches(self, batch_size: int, device: str, *, seed: int, offset: int = 0):
+        """Permuta las ventanas sin reemplazo ni consumo del RNG de dropout."""
+        if batch_size < 1 or not 0 <= offset <= len(self.windows):
+            raise ValueError("Tamaño de lote o desplazamiento inválido")
+        generator = torch.Generator().manual_seed(seed)
+        order = torch.randperm(len(self.windows), generator=generator).tolist()
+        for start in range(offset, len(order), batch_size):
+            indices = order[start:start + batch_size]
+            yield self._batch([self.windows[i] for i in indices], device)
+
     def iter_eval_batches(self, batch_size: int, device: str):
         if batch_size < 1:
             raise ValueError("El tamaño del lote debe ser positivo")

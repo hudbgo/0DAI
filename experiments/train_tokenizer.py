@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from core.language.tokenizer import ODAITokenizer
 from engine.data.corpus import Corpus
+from engine.safe_save import check_destination
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,8 +49,7 @@ def train_corpus_tokenizer(path: Path) -> dict:
     output = path / "tokenizer.json"
     meta = path / "tokenizer_meta.json"
     for target in (output, meta):
-        if target.exists() or target.is_symlink():
-            raise FileExistsError(target)
+        check_destination(target)
 
     tokenizer = ODAITokenizer(vocab_size=8192)
     tokenizer.train_from_iterator(corpus.iter_texts("train"))
@@ -92,6 +92,7 @@ def train_corpus_tokenizer(path: Path) -> dict:
 
 def run():
 
+    check_destination(OUTPUT)
     files = sorted(
         str(path)
         for path in CORPUS.rglob("*.txt")

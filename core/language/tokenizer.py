@@ -8,6 +8,8 @@ from tokenizers.trainers import BpeTrainer
 from tokenizers.pre_tokenizers import ByteLevel
 from tokenizers.decoders import ByteLevel as ByteLevelDecoder
 
+from engine.safe_save import safe_save
+
 
 class ODAITokenizer:
 
@@ -63,14 +65,8 @@ class ODAITokenizer:
 
     def save(self, path: str | Path) -> None:
 
-        path = Path(path)
-
-        path.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
-
-        self.tokenizer.save(str(path))
+        with safe_save(path) as staged:
+            self.tokenizer.save(str(staged))
 
     def load(self, path: str | Path) -> None:
 

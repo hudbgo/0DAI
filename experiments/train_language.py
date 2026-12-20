@@ -12,6 +12,8 @@ from core.language.tokenizer import ODAITokenizer
 from core.language.model import ODAILanguageModel
 from core.language.dataset import DocumentLanguageDataset, LanguageDataset
 from engine.data.corpus import Corpus
+from engine.safe_save import check_destination, safe_save
+from engine.training.language import choose_device, train
 from experiments.train_tokenizer import load_corpus_tokenizer
 
 
@@ -62,22 +64,43 @@ def evaluate(model, dataset, device):
         model.train(was_training)
 
 
+def document_data(corpus, tokenizer, metadata, split, sequence_length):
+    return DocumentLanguageDataset(
+        (tokenizer.encode(text) for text in corpus.iter_texts(split)),
+        pad_id=metadata["special_ids"]["<pad>"],
+        sequence_length=sequence_length
+    )
+
+
+def training_data(corpus, tokenizer, metadata, sequence_length):
+    training = document_data(corpus, tokenizer, metadata, "train", sequence_length)
+    if (training.document_count != metadata["train_documents"]
+            or training.token_count != metadata["train_tokens"]):
+        raise ValueError("El corpus de entrenamiento no coincide con el tokenizador")
+    validation = document_data(corpus, tokenizer, metadata, "validation", sequence_length)
+    return training, validation
+
+
 def load_corpus_data(path: Path):
     corpus = Corpus(path)
     tokenizer, metadata = load_corpus_tokenizer(corpus)
+    return tokenizer, *training_data(corpus, tokenizer, metadata, SEQUENCE_LENGTH)
 
-    def dataset(split):
-        return DocumentLanguageDataset(
-            (tokenizer.encode(text) for text in corpus.iter_texts(split)),
-            pad_id=metadata["special_ids"]["<pad>"],
-            sequence_length=SEQUENCE_LENGTH
-        )
 
-    train = dataset("train")
-    if (train.document_count != metadata["train_documents"]
-            or train.token_count != metadata["train_tokens"]):
-        raise ValueError("El corpus de entrenamiento no coincide con el tokenizador")
-    return tokenizer, train, dataset("validation")
+def run_corpus(args):
+    device = choose_device(args.device)
+    if not args.resume:
+        check_destination(args.out)
+    corpus = Corpus(args.corpus)
+    tokenizer, metadata = load_corpus_tokenizer(corpus)
+    config = LanguageConfig(vocab_size=metadata["vocab_size"], context_length=args.sequence_length,
+                            d_model=args.d_model, n_heads=args.heads, d_ff=args.d_ff)
+    training, validation = training_data(corpus, tokenizer, metadata, args.sequence_length)
+    state = train(config, training, validation, metadata, args.out, device=device,
+                  epochs=args.epochs, time_limit=args.time_limit, batch_size=args.batch_size,
+                  learning_rate=LEARNING_RATE, resume=args.resume, stop_on_regression=True)
+    print(f"Pasos {state['step']} | Mejor paso {state['best_step']} | "
+          f"Pérdida de validación {state['best_loss']}")
 
 
 @torch.no_grad()
@@ -112,6 +135,7 @@ def check_corpus(path: Path):
 
 def run():
 
+    check_destination(CHECKPOINT)
     torch.manual_seed(42)
 
     device = (
@@ -208,13 +232,8 @@ def run():
                 flush=True
             )
 
-    CHECKPOINT.parent.mkdir(
-        parents=True,
-        exist_ok=True
-    )
-
-    torch.save(
-        {
+    with safe_save(CHECKPOINT) as staged:
+        torch.save({
             "model": model.state_dict(),
             "optimizer": optimizer.state_dict(),
             "config": asdict(config),
@@ -222,9 +241,7 @@ def run():
             "tokenizer_sha256": hashlib.sha256(
                 TOKENIZER_PATH.read_bytes()
             ).hexdigest()
-        },
-        CHECKPOINT
-    )
+        }, staged)
 
     print(f"\nCheckpoint: {CHECKPOINT}")
 
@@ -262,10 +279,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", type=Path)
     parser.add_argument("--check-only", action="store_true")
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--time-limit", type=int, default=2700)
+    parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--sequence-length", type=int, default=256)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--heads", type=int, default=4)
+    parser.add_argument("--d-ff", type=int, default=512)
     args = parser.parse_args()
-    if args.check_only != (args.corpus is not None):
-        parser.error("Usa --corpus y --check-only juntos para comprobar un corpus")
-    if args.check_only:
+    if args.out is not None:
+        if args.corpus is None or args.check_only:
+            parser.error("Para entrenar usa --corpus y --out sin --check-only")
+        run_corpus(args)
+    elif args.resume or args.check_only != (args.corpus is not None):
+        parser.error("Usa --corpus con --check-only o con --out para entrenar y reanudar")
+    elif args.check_only:
         check_corpus(args.corpus)
     else:
         run()

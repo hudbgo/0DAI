@@ -1,0 +1,141 @@
+{
+  "device": "cpu",
+  "corpus": {
+    "manifest_sha256": "a4a900408a167ca45c6030c3ff642bcb65e16f69c75f26de699443e901f12e80",
+    "special_ids": {
+      "<bos>": 2,
+      "<eos>": 3,
+      "<pad>": 0,
+      "<unk>": 1
+    },
+    "tokenizer_sha256": "3e25633d7da8701baea05ed1bfcbdfec1be4faa755d95b6a68270c5990583bd6",
+    "train_documents": 431,
+    "train_tokens": 2645328,
+    "vocab_size": 8192
+  },
+  "validation_documents": 55,
+  "unigram_validation": {
+    "loss": 6.893863014126697,
+    "perplexity": 986.2037873472973,
+    "targets": 270689,
+    "accuracy": 0.035690404855756974
+  },
+  "candidates": {
+    "base": {
+      "step": 7908,
+      "run_id": "e19f916d979246bb9803d4f77e7ad19e",
+      "parameters": 1874688,
+      "sha256": "f6d360bf86ab61f878865f5097b7eda4861428774d39dac8f891cdefa5cb03f8",
+      "config": {
+        "vocab_size": 8192,
+        "context_length": 256,
+        "d_model": 128,
+        "n_heads": 4,
+        "n_layers": 4,
+        "d_ff": 512,
+        "dropout": 0.1
+      },
+      "train_sample": {
+        "loss": 3.701708114480019,
+        "perplexity": 40.51645202557449,
+        "accuracy": 0.31895932662310905,
+        "targets": 254835
+      },
+      "validation": {
+        "loss": 3.908809570785108,
+        "perplexity": 49.83958614560482,
+        "accuracy": 0.30687985104677323,
+        "targets": 270689
+      },
+      "loss_gap": 0.20710145630508903,
+      "samples": [
+        {
+          "prompt": "The Python interpreter",
+          "generated": ".\n\n.. module::\n   :synopsis: :synopsis: An :ref:`interpreter <debug-threaded>` below.\n\n.. module:: Multi-in_S_F_PY_B_T_F_",
+          "repeated_trigrams": 0.13043478260869568
+        },
+        {
+          "prompt": "A dictionary",
+          "generated": ", and *func_args*, *args* must be passed to\n   the same name of the arguments.  This is a single argument is a tuple of the\n   :meth:`add_args`.\n\n   .. versionchanged:: 3.3",
+          "repeated_trigrams": 0.0
+        },
+        {
+          "prompt": "When an exception is raised",
+          "generated": ".\n\n      .. method:: get_key\n\n      Returns the *key* if *max* is not ``True``.\n\n      .. method:: get_key__(self, /)\n\n      Returns the :class:`bytes` (the :term:`bytes",
+          "repeated_trigrams": 0.13043478260869568
+        }
+      ]
+    },
+    "large": {
+      "step": 7908,
+      "run_id": "ded81aabfe2d4008b2d882255f00eaea",
+      "parameters": 3401856,
+      "sha256": "e4b60e2b405d4c583ce092cd895bcc155f6cfdcd4aa4a4da233f97c059bd0773",
+      "config": {
+        "vocab_size": 8192,
+        "context_length": 256,
+        "d_model": 192,
+        "n_heads": 6,
+        "n_layers": 4,
+        "d_ff": 768,
+        "dropout": 0.1
+      },
+      "train_sample": {
+        "loss": 3.4114315605908296,
+        "perplexity": 30.308601817434745,
+        "accuracy": 0.3491357152667412,
+        "targets": 254835
+      },
+      "validation": {
+        "loss": 3.6934346846655086,
+        "perplexity": 40.182624855432756,
+        "accuracy": 0.3291304781502019,
+        "targets": 270689
+      },
+      "loss_gap": 0.282003124074679,
+      "samples": [
+        {
+          "prompt": "The Python interpreter",
+          "generated": " is used for the Python interpreter\n   interpreter.  The code does not be executed in the current interpreter.  For example,\n   :mod:`!python` module can be imported.  The module's\n   :mod:`!plistlib` module",
+          "repeated_trigrams": 0.08695652173913049
+        },
+        {
+          "prompt": "A dictionary",
+          "generated": ", and *rest_args*, *args* must be passed to\n   the same name of the arguments.  This is called to the first argument to\n   :attr:`value` value.  If the *args* parameter is set",
+          "repeated_trigrams": 0.021739130434782594
+        },
+        {
+          "prompt": "When an exception is raised",
+          "generated": ".\n\n      .. versionadded:: 3.11\n\n      * The *name* argument was called if no arguments are not defined in the\n      :attr:`~type.__name__`, and *name* parameters are not a :attr:`~type.__name__`",
+          "repeated_trigrams": 0.10869565217391308
+        }
+      ]
+    }
+  },
+  "train_sample": {
+    "seed": 101,
+    "max_batches": 256,
+    "batch_size": 4
+  },
+  "scale_checks": {
+    "beats_unigram": true,
+    "validation_improves": true,
+    "complete_epochs": true,
+    "time_budget": true,
+    "memory_budget": true
+  },
+  "selected": "large",
+  "test_documents": 31,
+  "test": {
+    "loss": 3.685927526332266,
+    "perplexity": 39.88209699492732,
+    "accuracy": 0.3217955871164088,
+    "targets": 197150
+  },
+  "unigram_test": {
+    "loss": 6.89889937952609,
+    "perplexity": 991.1831985204984,
+    "targets": 197150,
+    "accuracy": 0.03477047933045904
+  }
+}

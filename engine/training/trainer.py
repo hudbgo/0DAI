@@ -5,6 +5,8 @@ from pathlib import Path
 import torch
 from torch import nn
 
+from engine.safe_save import safe_save
+
 
 class Trainer:
     def __init__(self, model: nn.Module, criterion: nn.Module,
@@ -53,13 +55,12 @@ class Trainer:
 
     def save(self, path: str | Path) -> None:
         """Punto de reanudación para la misma arquitectura y optimizador."""
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({
-            "model": self.model.state_dict(),
-            "optimizer": self.optimizer.state_dict(),
-            "epoch": self.epoch,
-        }, path)
+        with safe_save(path) as staged:
+            torch.save({
+                "model": self.model.state_dict(),
+                "optimizer": self.optimizer.state_dict(),
+                "epoch": self.epoch,
+            }, staged)
 
     def load(self, path: str | Path) -> None:
         state = torch.load(path, map_location="cpu", weights_only=True)
