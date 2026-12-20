@@ -1,0 +1,13 @@
+{
+  "manifest_sha256": "a4a900408a167ca45c6030c3ff642bcb65e16f69c75f26de699443e901f12e80",
+  "special_ids": {
+    "<bos>": 2,
+    "<eos>": 3,
+    "<pad>": 0,
+    "<unk>": 1
+  },
+  "tokenizer_sha256": "3e25633d7da8701baea05ed1bfcbdfec1be4faa755d95b6a68270c5990583bd6",
+  "train_documents": 431,
+  "train_tokens": 2645328,
+  "vocab_size": 8192
+}

@@ -1,0 +1,4 @@
+# Conservar los bytes verificados por SHA-256 en todos los sistemas.
+/datasets/cpython-3.13/** -text
+/datasets/cpython-3.13-split-v1/** -text
+/datasets/cpython-3.13-split-v1/corpus.db binary

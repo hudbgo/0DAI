@@ -3,4 +3,20 @@ __pycache__/
 .DS_Store
 .env
 checkpoints/
+
+# Solo el corpus de CPython 3.13 y sus artefactos reproducibles.
 datasets/
+!/datasets/
+/datasets/**
+!/datasets/cpython-3.13/
+!/datasets/cpython-3.13/Doc/
+!/datasets/cpython-3.13/Doc/**/
+!/datasets/cpython-3.13/Doc/**/*.rst
+!/datasets/cpython-3.13/LICENSE
+!/datasets/cpython-3.13/SHA256SUMS
+!/datasets/cpython-3.13/SOURCE.txt
+!/datasets/cpython-3.13-split-v1/
+!/datasets/cpython-3.13-split-v1/manifest.jsonl
+!/datasets/cpython-3.13-split-v1/corpus.db
+!/datasets/cpython-3.13-split-v1/tokenizer.json
+!/datasets/cpython-3.13-split-v1/tokenizer_meta.json

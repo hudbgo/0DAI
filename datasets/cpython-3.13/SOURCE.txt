@@ -1,0 +1,17 @@
+Documentación de CPython 3.13 en inglés
+Repositorio = https://github.com/python/cpython
+Rama consultada = 3.13
+Revisión = c710551691189c331c5e0f58b88195fcfb7f82ee
+Fecha del commit (UTC) = 2026-12-14T09:29:51Z
+Fecha de adquisición (UTC) = 2026-12-20T09:30:01+00:00
+Referencia = https://github.com/python/cpython/tree/c710551691189c331c5e0f58b88195fcfb7f82ee/Doc
+Descarga = https://codeload.github.com/python/cpython/tar.gz/c710551691189c331c5e0f58b88195fcfb7f82ee
+SHA-256 del archivo comprimido recibido = efb5500ad241df147b57690a31fa69227e2db2d1e560c1b58acae33f14229db8
+
+Se conservaron los archivos regulares .rst de Doc/ y LICENSE en sus rutas originales, sin transformar su contenido.
+La revisión de la API de GitHub coincide con la indicada en la cabecera PAX del archivo.
+Los avisos de origen figuran en LICENSE, Doc/license.rst y Doc/copyright.rst.
+Documentación = Python Software Foundation License Version 2
+Ejemplos, recetas y código de la documentación = PSF License Version 2 y Zero-Clause BSD, según los avisos originales.
+Consúltese Doc/license.rst para los avisos de componentes de terceros.
+SHA256SUMS contiene huellas locales de los documentos, LICENSE y este registro de procedencia.
