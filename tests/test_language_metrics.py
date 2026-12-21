@@ -1,4 +1,7 @@
+import json
 import math
+import subprocess
+import sys
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
@@ -14,7 +17,7 @@ from core.language.dataset import DocumentLanguageDataset
 from engine.data.corpus import Corpus
 from engine.training.language import score, train
 from experiments.build_corpus import build
-from experiments.evaluate_language import evaluate_run, scale_checks, target_counts, unigram
+from experiments.evaluate_language import evaluate_run, file_hash, scale_checks, target_counts, unigram
 from experiments.train_language import training_data
 from experiments.train_tokenizer import load_corpus_tokenizer, train_corpus_tokenizer
 from tests.test_corpus import example_corpus
@@ -65,6 +68,8 @@ class LanguageMetricsTest(unittest.TestCase):
             return all(scale_checks(rows, {"loss": 3}, {"loss": 6}).values())
 
         self.assertTrue(passes())
+        self.assertFalse(scale_checks(rows, {"loss": 3}, {"loss": 6},
+                                      elapsed_s=1400)["time_budget"])
         for change in (dict(validation={"loss": 4.1}), dict(rss_mib=8300),
                        dict(elapsed_s=1600), dict(offset=1)):
             with patch.dict(rows[-1], change):
@@ -89,3 +94,49 @@ class LanguageMetricsTest(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 evaluate_run(path, run, final=True, device="cpu")
             self.assertEqual(read.call_count, 3)
+
+    def test_run_lock_survives_process_interruption_and_closes_training(self):
+        root = self.enterContext(TemporaryDirectory())
+        path, run, metadata = small_run(root)
+        data = DocumentLanguageDataset([[1, 2]], pad_id=0, sequence_length=16)
+        config = LanguageConfig(metadata["vocab_size"], context_length=16)
+        code = (
+            "import sys\n"
+            "from engine.training.run_lock import run_lock\n"
+            "with run_lock(sys.argv[1]):\n"
+            "    print('locked', flush=True)\n"
+            "    sys.stdin.readline()\n"
+        )
+        with subprocess.Popen([sys.executable, "-B", "-c", code, str(run)],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as child:
+            try:
+                self.assertEqual(child.stdout.readline().strip(), "locked")
+                with self.assertRaises(BlockingIOError):
+                    evaluate_run(path, run, final=True, device="cpu")
+                with self.assertRaises(BlockingIOError):
+                    train(config, data, data, metadata, run / "concurrent", device="cpu",
+                          epochs=1, time_limit=60, batch_size=4, learning_rate=0.0003)
+                self.assertFalse((run / "concurrent").exists())
+                self.assertFalse((run / "evaluation.json").exists())
+            finally:
+                child.kill()
+                child.wait(timeout=10)
+        report = evaluate_run(path, run, final=True, device="cpu")
+        for name, record in report["candidates"].items():
+            for filename, digest in record["snapshot"].items():
+                self.assertEqual(file_hash(run / name / filename), digest)
+        config = LanguageConfig(**report["candidates"]["base"]["config"])
+        with self.assertRaises(FileExistsError):
+            train(config, data, data, metadata, run / "base", device="cpu",
+                  epochs=1, time_limit=60, batch_size=4, learning_rate=0.0003, resume=True)
+
+    def test_final_rejects_stale_metrics(self):
+        root = self.enterContext(TemporaryDirectory())
+        path, run, _ = small_run(root)
+        log = run / "base" / "metrics.jsonl"
+        rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+        rows[-1]["targets"] += 1
+        log.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Publicación incompleta"):
+            evaluate_run(path, run, final=True, device="cpu")
+        self.assertFalse((run / "evaluation.json").exists())

@@ -1,6 +1,6 @@
 # 0DAI · P21 · Representación estructural de código Python
 
-**Versión 1.0 · Especificación de diseño.** Ante `return total` interesa poder señalar qué asignaciones podrían determinar `total`, qué condición las separa y dónde están las líneas que lo demuestran. Esta ficha define una representación local para responder a esas preguntas sobre el texto visible. La primera entrega futura se podrá comprobar sin entrenar una red.
+**Versión 1.1 · Especificación de diseño.** Ante `return total` interesa poder señalar qué asignaciones podrían determinar `total`, qué condición las separa y dónde están las líneas que lo demuestran. Esta ficha define una representación local para responder a esas preguntas sobre el texto visible. La primera entrega futura se podrá comprobar sin entrenar una red.
 
 **Orden propuesto.** Primero validar la correspondencia entre texto, sintaxis, ámbitos y dependencias. Después medir cobertura y coste. Solo entonces comparar un candidato que utilice la estructura con un control de texto bajo [P20](0DAI-EVALUATION-P20.md). La incorporación de una capa neuronal sería un experimento posterior. El núcleo, los pesos y el vocabulario de [P15](0DAI-BASELINE-P15.md) permanecen intactos.
 
@@ -20,7 +20,7 @@ Las relaciones `tests`, `documents`, `revises`, `derived_from` y `duplicate_of` 
 ## 2. Recorrido de los bytes a las líneas
 
 1. **Fijar la entrada.** Comprobar la vista de P19. Exigir cadenas UTF-8 reversibles, conservar espacios, tabulaciones, comentarios y finales de línea. No normalizar Unicode ni añadir una envoltura para que un fragmento encaje en la gramática. En el primer perfil se admiten LF y CRLF. Otras codificaciones o finales de línea requieren otro perfil.
-2. **Formar el texto.** Unir los fragmentos con un LF entre ellos y añadir otro LF antes de `prompt`. Conservar los saltos que ya contiene cada fragmento. Registrar por separado cada intervalo de fragmento, separador y pregunta. Comprobar que la reconstrucción da exactamente los bytes enviados al tokenizador.
+2. **Formar el texto.** Usar [`format_code_view`](../engine/data/code_view.py) con la plantilla de [P19-2.1](0DAI-CODE-CORPUS-P19.md). `fragment_spans` y `prompt_span` delimitan los textos originales en bytes UTF-8 de la entrada. Los huecos son las cabeceras y los LF añadidos. Comprobar la reconstrucción exacta antes de tokenizar. Analizar únicamente el contenido original de cada fragmento.
 3. **Analizar por separado.** Para el perfil inicial usar la gramática de CPython 3.13, `ast.parse` en modo `exec` sin optimizaciones, sobre cada fragmento como dato. El modo admite sentencias de módulo. Nunca ejecutar el texto, importar el proyecto representado, expandir sus dependencias ni evaluar expresiones. Una definición homónima de otra versión vive en otro fragmento.
 4. **Conservar dos vistas complementarias.** El árbol de sintaxis abstracta (AST) representa construcciones y su jerarquía. Los bytes originales y la tabla de líneas conservan detalles como comentarios y sangría. Reconstruir las citas mediante cortes de los bytes originales. Volver a imprimir un AST puede alterar el texto.
 5. **Construir y comprobar.** Crear ámbitos, símbolos y relaciones de control y datos dentro del subconjunto admitido. Verificar los extremos de cada relación, las posiciones y los límites antes de publicar el resultado. Declarar la cobertura disponible y separar toda incidencia de la entrada del modelo.
@@ -33,7 +33,7 @@ Las relaciones `tests`, `documents`, `revises`, `derived_from` y `duplicate_of` 
 | Línea | Desde 1. Los intervalos de líneas de P17 y P19 incluyen ambos extremos. |
 | Columna AST | Desde 0, en bytes UTF-8 de la línea. La columna final queda fuera del intervalo. Una tabulación ocupa un byte. |
 | Intervalo de bytes | `[start, end)` relativo al fragmento. Exigir `0 ≤ start < end ≤ longitud` para una ocurrencia con texto. |
-| Posición en la entrada | Sumar al intervalo local el número de bytes que preceden al fragmento en la vista formateada. |
+| Posición en la entrada | Sumar a los dos extremos locales el inicio de `fragment_spans[index]`. Verificar que el corte coincide byte a byte con el local. |
 | Token BPE | Índice desde 0 en la secuencia completa. El intervalo de un token puede cubrir partes de varios elementos. |
 
 Construir `line_start` con 0 y la posición posterior a cada LF. En CRLF el CR y el LF cuentan juntos como dos bytes originales. Para una posición AST, `byte = line_start[línea − 1] + columna`. Validar que la columna pertenece a su línea y que los límites de un nodo con texto caen en fronteras UTF-8. Las líneas inclusivas de una cita se obtienen localizando `start` y `end − 1`. Un final exclusivo al inicio de otra línea no incluye esa nueva línea.
@@ -122,7 +122,7 @@ El primer fragmento reproduce U1 de P19. Tiene 31 bytes. El LF final queda fuera
 }
 ```
 
-El símbolo `s0` corresponde a `doble` en el módulo y `s1` a `n` en la función. `n5` representa la multiplicación, con operador `Mult`. El corte `[25, 30)` recupera `n * 2` y se traduce a la línea local 2. Para la vista de P19, el LF adicional ocupa `[31, 32)` y la pregunta empieza en el byte 32. El grafo no conoce la llamada de la pregunta ni el valor 6 de la referencia. La aserción U2 permanece fuera de la vista.
+El símbolo `s0` corresponde a `doble` en el módulo y `s1` a `n` en la función. `n5` representa la multiplicación, con operador `Mult`. El corte `[25, 30)` recupera `n * 2` y se traduce a la línea local 2. En la entrada de P19-2.1 la cabecera `| F0\n` ocupa `[0, 5)` y el fragmento `[5, 36)`. La multiplicación ocupa `[30, 35)`. El LF separador ocupa `[36, 37)` y la cabecera `| P\n` ocupa `[37, 41)`. La pregunta empieza en el byte 41. El grafo no conoce la llamada de la pregunta ni el valor 6 de la referencia. La aserción U2 permanece fuera de la vista.
 
 ### Dos definiciones que llegan al mismo retorno
 
@@ -168,10 +168,10 @@ En la segunda línea el AST sitúa la lectura de `ñ` entre las columnas 8 y 10.
 1. Obtener la codificación de la entrada completa con el tokenizador congelado y conservar los ID exactos. Comprobar la reconstrucción completa de P19. Tokenizar cada nodo por separado podría cambiar las fusiones en los bordes.
 2. Para cada token ordinario recuperar los bytes de su pieza mediante la correspondencia inversa de ByteLevel de esa versión, antes de decodificar Unicode. Acumular sus longitudes desde 0 y exigir que la concatenación de piezas reproduzca los bytes de entrada. Comprobar que los ID coinciden con `encode`. Una pieza aislada puede contener solo parte de un carácter.
 3. Separar controles añadidos explícitamente de las piezas de texto. Un control carece de intervalo de origen y el relleno se excluye. Si un literal del código como `<pad>` se transforma en un control, bloquear la vista según P19. Nunca corregir el problema reasignando ID durante la evaluación.
-4. Vincular un token `[a, b)` y un nodo situado `[c, d)` cuando `max(a, c) < min(b, d)`. Guardar la intersección exacta. Admitir varias relaciones por token y por nodo. No asignar una línea de fuente a la pregunta, los controles o los separadores añadidos.
+4. Vincular un token `[a, b)` y un nodo trasladado a `[c, d)` en la misma entrada cuando `max(a, c) < min(b, d)`. Guardar la intersección exacta. Admitir varias relaciones por token y por nodo. No asignar una línea de fuente a la pregunta, los controles, las cabeceras o los separadores añadidos.
 5. Conservar en privado los intervalos que enlazan fragmento y origen. Para una cita, resolver primero el fragmento y las líneas visibles y después el mapa al artefacto. El criterio de corrección lo fija P20. Compartir un token con la respuesta correcta no basta para justificarla.
 
-**Comprobación de borde.** Si dos piezas hipotéticas ocupan `[22, 23)` y `[23, 24)` en el tercer ejemplo, ambas se asocian a la misma lectura de `ñ`. Una pieza que empiece en 24 no la toca. Este caso comprueba la regla de intersección sin atribuir al tokenizador de P15 una segmentación que aún no se ha medido.
+**Comprobación de borde.** Si `eco` es F0 con la cabecera `| F0\n`, la lectura local `[22, 24)` de `ñ` ocupa `[27, 29)` en la entrada. Dos piezas hipotéticas `[27, 28)` y `[28, 29)` se asocian a esa lectura. Una pieza que empiece en 29 no la toca. Usar siempre el desplazamiento calculado porque el marcador y el índice pueden variar de longitud. Este ejemplo no presupone una segmentación concreta del tokenizador de P15.
 
 ## 7. Encaje en el Transformer y causalidad
 

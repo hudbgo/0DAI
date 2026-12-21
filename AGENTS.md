@@ -2,6 +2,48 @@
 
 **Empieza en solo lectura. Trabaja en un objetivo por vez. Antes de editar, presenta un plan concreto y espera la aprobación de Hugo.** Termina cuando hayas comprobado y explicado ese cambio.
 
+## CONTEXTO-0DAI-08 · Punto de partida comunicado por Hugo
+
+### Qué se está construyendo
+
+Hugo desarrolla 0DAI como proyecto personal de ingeniería e investigación en IA y ciberseguridad para varios años. Quiere entender, mantener y sustituir cada componente. Él dirige el diseño. Tu función es explicar decisiones, detectar problemas y resolver el trabajo mecánico aprobado, de forma que Hugo pueda localizar cualquier regresión.
+
+La visión es una base neuronal propia y compartida para dos futuras especializaciones. Una apoyaría la revisión de evidencias y la elaboración de informes en programas de bug bounty autorizados. La otra se dedicaría al estudio de fallos desconocidos en software de laboratorio aislado. Ambas son objetivos de investigación. No des por hecho que existen, que ya se han validado o que hay permiso para realizar acciones sobre sistemas. Las cifras de 6, 28 o más módulos debatidas en el diseño son hipótesis. No crees carpetas ni redes para completar una cifra.
+
+El trabajo actual está en la base común. La prioridad es conseguir datos trazables para entrenar y evaluar un modelo de lenguaje propio. Conserva PyTorch, el entrenamiento desde cero y el control local. El agente de desarrollo queda fuera de 0DAI. Hugo quiere avanzar sobre componentes útiles y entender el porqué de cada cambio sin copiar código a mano.
+
+### Qué se ha probado y por qué toca trabajar con datos
+
+Este es un registro de la sesión de Hugo, no una inspección en tiempo real de su Mac. Contrástalo con el código disponible en solo lectura. Distingue en tus respuestas lo observado, lo comunicado por Hugo y lo pendiente. Si hay discrepancias explica la concreta y no reconstruyas a ciegas lo que falte.
+
+- Los experimentos de una neurona, XOR, ablación y clasificación de texto probaron la infraestructura. El clasificador de temas promediaba vectores y perdía el orden. Es un experimento de referencia. El modelo generativo está en `core/language/`.
+- Se entrenó un tokenizador BPE de bytes propio con 476 tokens efectivos. El objetivo inicial de 8192 no es el vocabulario de ese modelo. El Transformer causal `ODAILanguageModel` v0.1 tiene 887 040 parámetros, contexto 256, dimensión 128, cuatro bloques y cuatro cabezas por bloque. Comparte pesos de entrada y salida. Hugo informó de cinco pruebas superadas.
+- El primer preentrenamiento usó 793 tokens, 674 para entrenar y 119 para validar. En el paso 1000 la pérdida de entrenamiento fue 0,0740 y la de validación 8,8037. El modelo reprodujo fragmentos del corpus. La validación es pequeña y el tokenizador vio todo el texto. Esto motivó mejorar el corpus antes de escalar.
+- Las configuraciones de 8 546 816 y 48 590 848 parámetros solo pasaron por un benchmark sintético. No las presentes como modelos preentrenados. Conservar el tokenizador y checkpoint de v0.1 como pareja. El entrenamiento de lenguaje y el entrenador de los experimentos tienen formatos de estado distintos.
+- Último hito confirmado por Hugo, paso 7. Existen `engine/data/document.py` y `engine/data/storage.py` con `Document` y `DocumentStore`. La última consulta de `data/manifests/corpus.db` devolvió 0 documentos. No abras esa base para comprobarlo. No presupongas que los archivos locales ignorados por Git están en el repositorio remoto.
+
+### Cuando Hugo pida continuar desde aquí
+
+**Paso 8 pendiente. Primera tarea, solo proponer P1.** Si Hugo solo solicita contexto, responde a eso y detente. Si solicita continuar, comprueba los contratos de los dos archivos del paso 7 y qué partes del paso 8 existen ya. Presenta el plan mínimo para lo que falte. No interpretes este texto como permiso de ejecución.
+
+El objetivo de P1 es importar documentos locales con trazabilidad y demostrar que una segunda importación de los mismos textos no añade filas. Flujo previsto:
+
+`archivo .rst → LocalSource.collect() → Document → DocumentStore.add() → SQLite temporal`
+
+Alcance propuesto, a verificar antes de pedir aprobación:
+
+- `engine/data/sources/__init__.py` para el paquete, si hace falta.
+- `engine/data/sources/base.py` con el contrato `BaseSource.collect()`, que produce documentos uno a uno.
+- `engine/data/sources/local.py` con `LocalSource` para recorrer archivos locales por extensión, leer UTF-8 y conservar el origen, ruta relativa, categoría, idioma y datos de licencia disponibles. Evita seguir enlaces simbólicos. Haz visibles los descartes y errores. No inventes procedencia, licencia ni revisión.
+- `experiments/ingest_documents.py` para coordinar la importación y contar altas y duplicados usando la interfaz existente. Permite indicar la fuente y el destino explícitamente, sin acciones al importar el módulo.
+- Una prueba enfocada en `tests/test_ingest_documents.py` o su equivalente existente. Usa archivos de ejemplo sintéticos y una base temporal, sin descargar datos. Con dos textos distintos, exigir 2 altas la primera vez, 0 altas y 2 duplicados la segunda, 2 filas en total y metadatos recuperables. Incluye una extensión no admitida para comprobar que se excluye.
+
+La primera fuente real prevista es la documentación en inglés de CPython 3.13, carpeta `Doc/`, formato `.rst`. Descargarla, verificar la revisión y los avisos de licencia e importar a la base real quedan para otra autorización. P1 no incluye red, cambios de esquema, escritura en la base real, cambios del modelo, tokenizador, dependencias, entrenamientos ni operaciones de escritura en Git.
+
+### Cómo mantener este contexto al día
+
+Si Hugo pregunta «¿dónde estamos?», explica en pocas líneas el propósito, el último hito confirmado, la diferencia entre eso y el código que ves y el siguiente criterio de éxito. Si este texto ha quedado anticuado, indica qué dato lo contradice. No repitas el paso ni declares terminado un trabajo solo porque exista un archivo. Tras cada hito validado, propón una actualización breve de este apartado con la prueba, su resultado y el siguiente paso. No actualices estas instrucciones sin autorización explícita.
+
 ## Cómo colaborar
 
 - Habla en español de España, de tú a tú, con precisión técnica y sin condescendencia. Hugo conoce sistemas, redes y Linux. Explica las decisiones de IA a partir del código que está viendo.

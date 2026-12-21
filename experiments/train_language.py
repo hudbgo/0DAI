@@ -281,15 +281,18 @@ if __name__ == "__main__":
     parser.add_argument("--check-only", action="store_true")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
+    parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"), default="auto")
     parser.add_argument("--epochs", type=int, default=3)
-    parser.add_argument("--time-limit", type=int, default=2700)
+    parser.add_argument("--time-limit", type=int, default=2700,
+                        help="Segundos totales, incluidos los intentos anteriores")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--sequence-length", type=int, default=256)
     parser.add_argument("--d-model", type=int, default=128)
     parser.add_argument("--heads", type=int, default=4)
     parser.add_argument("--d-ff", type=int, default=512)
     args = parser.parse_args()
+    if args.device == "cuda" and args.out is None:
+        parser.error("CUDA requiere entrenamiento documental con --corpus y --out")
     if args.out is not None:
         if args.corpus is None or args.check_only:
             parser.error("Para entrenar usa --corpus y --out sin --check-only")

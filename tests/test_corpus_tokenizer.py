@@ -171,7 +171,12 @@ class CorpusTokenizerTest(unittest.TestCase):
     def test_rejects_symlink_during_recovery_and_loading(self):
         self.interrupt_before(self.meta)
         original = self.output.read_bytes()
-        self.meta.symlink_to(self.output)
+        try:
+            self.meta.symlink_to(self.output)
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows no concede el privilegio de crear enlaces simbólicos")
+            raise
         with self.assertRaisesRegex(ValueError, "simbólico"):
             train_corpus_tokenizer(self.path)
         with self.assertRaisesRegex(ValueError, "simbólico"):

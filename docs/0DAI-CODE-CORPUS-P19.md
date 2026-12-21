@@ -1,6 +1,6 @@
 # 0DAI · P19 · Corpus de código
 
-**Versión 2.0 · Especificación de diseño.** El primer corpus se centrará en Python 3.13. Su objetivo es medir si 0DAI interpreta el comportamiento de código que no ha visto, puede señalar las líneas que justifican una respuesta y reconoce cuándo falta información.
+**Versión 2.1 · Especificación de diseño.** El primer corpus se centrará en Python 3.13. Su objetivo es medir si 0DAI interpreta el comportamiento de código que no ha visto, puede señalar las líneas que justifican una respuesta y reconoce cuándo falta información.
 
 **Decisión principal.** El reparto entre entrenamiento, validación y prueba se hace por familias de proyectos y ejemplos relacionados, antes de generar ventanas o ajustar el tokenizador. El código, sus pruebas, las explicaciones que revelan su comportamiento y sus variantes viajan juntos.
 
@@ -177,7 +177,7 @@ Registro interno del preparador. `F1` abrevia la huella de U1 en este ejemplo. E
 }
 ```
 
-Vista destinada al modelo. Para formar el texto que se tokeniza se unen los fragmentos en orden con un LF entre ellos y se añade un LF seguido de la pregunta. Se conservan los saltos originales. Los nombres de los campos, las comillas del JSON y los datos del registro interno quedan fuera del texto.
+Vista destinada al modelo. El preparador entrega a [`format_code_view`](../engine/data/code_view.py) solo estos dos campos. La entrada del modelo es el texto formateado en UTF-8.
 
 ```json
 {
@@ -185,6 +185,18 @@ Vista destinada al modelo. Para formar el texto que se tokeniza se unen los frag
   "prompt": "¿Qué ocurre al llamar a doble(3)? Justifica la respuesta e indica el tipo y el valor si devuelve un resultado."
 }
 ```
+
+**Plantilla P19-2.1.** Se numeran los fragmentos desde 0. Cada cabecera lleva un marcador, un espacio ASCII, la letra `F` y el índice decimal sin ceros adicionales, o la letra `P` para la pregunta. La cabecera termina en LF. Tras cada fragmento se añade un LF separador, incluso si ya termina en LF. La pregunta cierra la vista sin añadirle nada. El texto anterior queda así, con los saltos representados mediante `\n`.
+
+```json
+"| F0\ndef doble(n):\n    return n * 2\n\n| P\n¿Qué ocurre al llamar a doble(3)? Justifica la respuesta e indica el tipo y el valor si devuelve un resultado."
+```
+
+El marcador es la cadena más corta de una o más barras verticales que, seguida de un espacio ASCII, no inicia ninguna línea de los fragmentos ni de la pregunta. Si un literal contiene una línea `| P`, se prueba `||` para **toda** la vista. Se comprueba también la primera línea de cada texto. Se mantienen los bytes originales, incluidos LF y CRLF. `parse_code_view` lee el marcador inicial, recupera los campos y exige que al volver a formatearlos se obtenga el mismo texto.
+
+**Regresión [A01](0DAI-AUDITORIA-P0-P21.md#L52).** En [la prueba sintética](../tests/test_code_view.py), un único fragmento con `x = 1\n\ny = 2\n` y dos fragmentos con `x = 1\n` e `y = 2\n` daban la misma entrada de 61 bytes con la pregunta de la auditoría. Ahora solo la segunda vista lleva la cabecera de F1. La línea de `y` se identifica como (0, 3) y (1, 1), respectivamente.
+
+La plantilla cambia la presentación y conserva el esquema 2.0 de los registros. Regenerar las entradas antiguas a partir de los campos separados y recalcular huellas, alineaciones y tokens. Si solo queda el texto concatenado, recuperar los campos desde el origen antes de admitir la vista.
 
 Referencia separada para el evaluador. La revisión pendiente indica que este registro ilustrativo aún no sería admisible como referencia definitiva.
 
@@ -226,7 +238,7 @@ El evaluador conserva en privado `complete` y el entero 12 para la primera. Para
 El modelo de P15 utiliza 256 posiciones y un vocabulario BPE de 8.192 entradas. Para el piloto se propone medir primero con el tokenizador congelado de P15. Su compatibilidad con el nuevo corpus está pendiente. La carga actual comprueba la huella del manifiesto. Una evaluación entre corpus requerirá un mecanismo explícito y versionado que identifique el origen del tokenizador y el corpus de destino sin falsear sus metadatos.
 
 - **Fidelidad.** Exigir que decodificar la codificación recupere el texto exacto. Incluir sangría, tabulaciones, LF y CRLF, Unicode, cadenas multilínea, espacios finales y apariciones literales de `<pad>`, `<unk>`, `<bos>` y `<eos>`. Un texto literal no debe convertirse inadvertidamente en un control del modelo.
-- **Presupuesto.** Contar los tokens de la entrada completa ya formateada y reservar espacio para la respuesta. Como criterio conservador para tareas de una sola ventana, la suma de entrada y reserva debe caber en 256 posiciones. Las respuestas privadas nunca se usan para recortar selectivamente una pregunta.
+- **Presupuesto.** Tokenizar de una vez la vista completa con las cabeceras y los LF añadidos. Contar también los controles explícitos. Para el perfil inicial de P20, `FormattedCodeView.fits_context` admite de 1 a 160 posiciones con 96 reservadas para responder. El codificador que recibe debe incluir los controles. Las respuestas privadas nunca se usan para recortar selectivamente una pregunta.
 - **Unidades largas.** Extraer una subunidad solo si conserva la evidencia necesaria y sus líneas originales. Cuando no quepa, marcar `over_budget` y comunicar la pérdida de cobertura. Evitar el truncamiento silencioso. Una ventana parcial puede servir al modelado de lenguaje y queda fuera de una tarea que exige ver la función entera.
 - **Dependencias.** En la referencia privada registrar `context_status = complete` cuando el contexto justifica la respuesta. Reservar `intentionally_incomplete` para casos de abstención revisados. Una dependencia perdida accidentalmente se envía a revisión.
 - **Aprendizaje.** P15 usa lotes de cuatro secuencias, entradas y objetivos de forma `[4, 256]` y logits `[4, 256, 8192]`. Cada ventana completa utiliza 257 tokens consecutivos para formar 256 pares desplazados. El valor `-100` excluye el relleno de la pérdida. Para una futura tarea supervisada se especificará además qué posiciones de respuesta puntúan y cuáles se excluyen.
@@ -299,6 +311,7 @@ El informe de cada versión distinguirá cantidades por procedencia, archivo, un
 | 25 | Falta el historial de una rama de la familia y no hay exposición confirmada | Clasificar la familia como `unknown`. Excluirla de la medición inédita sin reasignarla a entrenamiento. |
 | 26 | Se fusionan familias de la misma partición y solo una estaba expuesta | Conservar el menor ID histórico, los demás como alias, la partición y todo el historial. El grupo hereda la exposición. |
 | 27 | Se usa el resultado agregado de prueba para elegir el próximo candidato | Registrar la exposición de todas las familias participantes y exigir una reserva independiente para medir generalización inédita. |
+| 28 | Se reproducen las dos vistas de A01 y se insertan cabeceras literales en código y pregunta | Recuperar sin ambigüedad los campos originales, distinguir ambas citas y volver a medir el contexto tras formatear. |
 
 ## 11. Qué queda pendiente
 

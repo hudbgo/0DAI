@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 import torch
@@ -77,7 +78,12 @@ def complete(model, tokenizer, prompt, *, device, temperature, top_k, max_tokens
         raise ValueError("La entrada está vacía")
     if not math.isfinite(temperature) or temperature <= 0 or top_k < 1 or max_tokens < 1:
         raise ValueError("Usa temperatura, top-k y longitud positivos")
-    ids = tokenizer.encode(prompt)[-model.config.context_length:]
+    ids = tokenizer.encode(prompt)
+    limit = model.config.context_length
+    if len(ids) > limit:
+        print(f"Aviso de contexto: se conservan los últimos {limit} de {len(ids)} tokens "
+              "de entrada. Se ha descartado el inicio.", file=sys.stderr)
+        ids = ids[-limit:]
     output = model.generate(torch.tensor([ids], device=device), max_new_tokens=max_tokens,
                             temperature=temperature, top_k=top_k)
     return tokenizer.decode(output[0, len(ids):].tolist())
@@ -131,7 +137,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpus", required=True, type=Path)
     parser.add_argument("--run", required=True, type=Path)
-    parser.add_argument("--device", choices=("auto", "mps", "cpu"), default="auto")
+    parser.add_argument("--device", choices=("auto", "mps", "cpu", "cuda"), default="auto")
     parser.add_argument("--max-tokens", type=int, default=48)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=20)

@@ -3,6 +3,7 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from engine.data.split import split_for_hash
 from experiments.prepare_corpus import prepare
@@ -113,6 +114,21 @@ class PrepareCorpusTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             prepare(self.source, self.output)
         self.assertEqual(self.output.read_bytes(), b"original")
+
+    def test_interrupted_write_can_be_retried(self):
+        (self.docs / "b.rst").write_bytes(b"segundo")
+        self.write_checksums()
+        with patch("experiments.prepare_corpus.json.dumps",
+                   side_effect=["{}", OSError("corte de escritura")]):
+            with self.assertRaisesRegex(OSError, "corte de escritura"):
+                prepare(self.source, self.output)
+        self.assertFalse(self.output.exists())
+        rows = prepare(self.source, self.output)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([json.loads(line) for line in
+                          self.output.read_text(encoding="utf-8").splitlines()], rows)
+        with self.assertRaises(FileExistsError):
+            prepare(self.source, self.output)
 
 
 if __name__ == "__main__":

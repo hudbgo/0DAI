@@ -41,9 +41,19 @@ class SafeSaveTest(unittest.TestCase):
         restored.load_weights(path)
         torch.testing.assert_close(model.state_dict(), restored.state_dict(), atol=0, rtol=0)
 
+    def test_rejects_source(self):
+        with self.assertRaises(ValueError):
+            with safe_save(self.root / "model.PY"):
+                self.fail("Se abrió un destino protegido")
+
     def test_rejects_source_and_links_including_parents(self):
         link = self.root / "link"
-        link.symlink_to(self.root, target_is_directory=True)
+        try:
+            link.symlink_to(self.root, target_is_directory=True)
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows no concede el privilegio de crear enlaces simbólicos")
+            raise
         broken = self.root / "broken.pt"
         broken.symlink_to(self.root / "missing")
         for path in (self.root / "model.PY", link / "file.pt", broken):

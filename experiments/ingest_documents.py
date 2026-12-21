@@ -10,17 +10,8 @@ from engine.data.storage import DocumentStore
 
 def ingest(source: BaseSource, database: str | Path) -> tuple[int, int]:
     """Devuelve el número de altas y de duplicados, en ese orden."""
-    added = 0
-    duplicates = 0
-
     with closing(DocumentStore(database)) as store:
-        for document in source.collect():
-            if store.add(document):
-                added += 1
-            else:
-                duplicates += 1
-
-    return added, duplicates
+        return store.add_many(source.collect())
 
 
 def main():

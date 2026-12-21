@@ -7,6 +7,7 @@ from pathlib import Path
 
 from engine.data.sources.local import LocalSource
 from engine.data.split import split_for_hash
+from engine.safe_save import safe_save
 
 
 def read_file(path: Path) -> bytes:
@@ -89,8 +90,7 @@ def build_manifest(source: Path) -> list[dict]:
 
 def prepare(source: Path, output: Path) -> list[dict]:
     rows = build_manifest(source)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with output.open("x", encoding="utf-8", newline="\n") as manifest:
+    with safe_save(output) as staged, staged.open("x", encoding="utf-8", newline="\n") as manifest:
         for row in rows:
             manifest.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
     return rows
